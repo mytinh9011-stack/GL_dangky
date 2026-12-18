@@ -1,0 +1,35 @@
+{
+  "rules": {
+    "registrations": {
+      ".read": "auth != null",
+      ".indexOn": ["phone"],
+      "$code": {
+        ".write": "auth != null || (!data.exists() && newData.exists())",
+        ".validate": "$code.matches(/^[A-HJ-NP-Z2-9]{6}$/) && newData.hasChildren(['name','phone','ts','checkedIn'])",
+        "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 40" },
+        "phone": { ".validate": "newData.isString() && newData.val().matches(/^0[0-9]{9}$/)" },
+        "ts": { ".validate": "newData.isNumber()" },
+        "checkedIn": { ".validate": "newData.isBoolean() && (auth != null || newData.val() == false)" },
+        "checkedAt": { ".validate": "auth != null && newData.isNumber()" },
+        "$other": { ".validate": false }
+      }
+    },
+    "checkins": {
+      ".read": true,
+      "$id": {
+        ".write": "auth != null && !data.exists()",
+        ".validate": "newData.hasChildren(['name','info','n','ts'])",
+        "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 40" },
+        "info": { ".validate": "newData.isString() && newData.val().length <= 40" },
+        "n": { ".validate": "newData.isNumber()" },
+        "ts": { ".validate": "newData.isNumber()" },
+        "$other": { ".validate": false }
+      }
+    },
+    "counter": {
+      ".read": true,
+      ".write": "auth != null",
+      ".validate": "newData.isNumber()"
+    }
+  }
+}
