@@ -27,7 +27,7 @@ h1{margin:10px 0 0;font-weight:800;color:var(--deep);font-size:36px;line-height:
 .card{position:relative;background:#fff;border:1.5px solid var(--line);border-radius:26px;padding:22px 20px 24px;margin:0 22px;box-shadow:0 7px 0 rgba(68,101,46,.12)}
 .card h2{margin:0 0 2px;font-size:18px;font-weight:800;color:var(--deep)}
 label{display:block;font-weight:700;font-size:13px;color:var(--deep);margin:14px 0 6px}
-input[type=text],input[type=tel]{width:100%;font:inherit;font-size:16px;padding:13px 16px;border-radius:16px;border:1.5px solid #cfe0bb;background:#fbfdf6;color:var(--ink)}
+input[type=text],input[type=email]{width:100%;font:inherit;font-size:16px;padding:13px 16px;border-radius:16px;border:1.5px solid #cfe0bb;background:#fbfdf6;color:var(--ink)}
 input:focus-visible,button:focus-visible{outline:3px solid var(--leaf);outline-offset:2px}
 .consent{display:flex;gap:10px;align-items:flex-start;margin:16px 0 0;font-size:12.5px;color:var(--muted)}
 .consent input{width:20px;height:20px;margin:2px 0 0;accent-color:var(--forest);flex:none}
@@ -57,6 +57,7 @@ footer{background:var(--forest)}
 footer img{height:58px;width:auto;display:block}
 footer p{margin:2px 0 0;color:#e8f3da;font-size:11px}
 .pill{display:inline-flex;gap:8px;align-items:center;color:#fff;border:1.5px solid #fff;border-radius:99px;padding:10px 16px;font-size:12px;font-weight:600;text-decoration:none;box-shadow:3px 4px 0 #fff}
+a.btn{text-decoration:none}
 </style>
 </head>
 <body>
@@ -78,9 +79,9 @@ footer p{margin:2px 0 0;color:#e8f3da;font-size:11px}
       <form id="form" novalidate>
         <label for="name">Họ và tên</label>
         <input type="text" id="name" maxlength="40" autocomplete="name" placeholder="Ví dụ: Nguyễn Minh Anh">
-        <label for="phone">Số điện thoại</label>
-        <input type="tel" id="phone" inputmode="numeric" maxlength="16" autocomplete="tel" placeholder="Ví dụ: 0912 345 678">
-        <label class="consent"><input type="checkbox" id="ok"><span>Mình đồng ý để Gieo Lành lưu họ tên và số điện thoại, chỉ để xác nhận tham gia và điểm danh tại sự kiện. Bạn dưới 18 tuổi hãy nhờ phụ huynh đăng ký cùng nhé.</span></label>
+        <label for="email">Địa chỉ Gmail</label>
+        <input type="email" id="email" inputmode="email" maxlength="80" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="Ví dụ: ten.cua.ban@gmail.com">
+        <label class="consent"><input type="checkbox" id="ok"><span>Mình đồng ý để Gieo Lành lưu họ tên và địa chỉ Gmail, chỉ để xác nhận tham gia, gửi mã và điểm danh tại sự kiện. Bạn dưới 18 tuổi hãy nhờ phụ huynh đăng ký cùng nhé.</span></label>
         <button class="btn" id="btn" type="submit">Nhận mã QR
           <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 11L11 3M5 3h6v6"/></svg></button>
         <p class="err" id="err" role="alert"></p>
@@ -93,7 +94,10 @@ footer p{margin:2px 0 0;color:#e8f3da;font-size:11px}
       <div class="code" id="tCode"></div>
       <p class="who" id="tName"></p>
       <span class="chip" id="tInfo"></span>
-      <p class="note"><b>Chụp màn hình</b> để lưu mã này. Ngày sự kiện, hãy đưa mã QR (hoặc đọc mã số) cho ban tổ chức nhé.</p>
+      <p class="note">Hãy <b>tải hình mã về máy</b> để lưu lại. Ngày sự kiện, đưa mã QR (hoặc đọc mã số) cho ban tổ chức nhé.</p>
+      <button class="btn" id="dl" type="button">Tải hình mã về máy</button>
+      <a class="btn ghost" id="mail" href="#">Gửi mã về Gmail của tôi</a>
+      <p class="err" id="terr" role="alert"></p>
       <button class="btn ghost" id="again" type="button">Đăng ký cho bạn khác</button>
     </div>
   </section>
@@ -108,39 +112,95 @@ const KEY = "gieolanh-ve";
 const AL = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";   // bỏ các ký tự dễ nhầm: 0 O 1 I
 const genCode = () => { const a = new Uint32Array(6); crypto.getRandomValues(a); return Array.from(a, x => AL[x % 32]).join(""); };
 const pretty = c => c.slice(0, 3) + "-" + c.slice(3);
-const fmt = p => (p || "").replace(/^(\d{4})(\d{3})(\d{3})$/, "$1 $2 $3");
-const normPhone = s => { let p = s.replace(/[\s.\-()]/g, ""); if (p.startsWith("+84")) p = "0" + p.slice(3); else if (p.startsWith("84") && p.length === 11) p = "0" + p.slice(2); return p; };
+const normEmail = s => String(s || "").trim().toLowerCase();
 
-async function create(name, phone){
+async function create(name, email){
   if (!DB) throw new Error("Thiếu dòng databaseURL trong file firebase-config.js.");
   for (let i = 0; i < 6; i++){
     const code = genCode();
     const r = await fetch(DB + "/registrations/" + code + ".json", { method: "PUT", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name, phone, ts: Date.now(), checkedIn: false }) });
+      body: JSON.stringify({ name, email, ts: Date.now(), checkedIn: false }) });
     if (r.ok) return code;
     if (r.status !== 401 && r.status !== 403) throw new Error("Firebase trả về lỗi " + r.status + " (kiểm tra lại địa chỉ databaseURL).");   // 401: mã trùng hoặc luật chưa cho ghi
   }
   throw new Error("Luật bảo mật Firebase chưa cho phép ghi dữ liệu (lỗi 401). Hãy dán và Xuất bản lại luật mới.");
 }
 function showTicket(t){
-  $("tName").textContent = t.name; $("tInfo").textContent = fmt(t.phone); $("tCode").textContent = pretty(t.code);
+  $("tName").textContent = t.name; $("tInfo").textContent = t.email || ""; $("tInfo").style.display = t.email ? "inline-block" : "none"; $("tName").style.display = t.name ? "block" : "none"; $("tCode").textContent = pretty(t.code);
   const q = $("qr"); q.innerHTML = "";
   if (window.QRCode) new QRCode(q, { text: "GL:" + t.code, width: 196, height: 196, colorDark: "#2d5a1b", colorLight: "#ffffff", correctLevel: QRCode.CorrectLevel.M });
   else q.textContent = "Chưa tạo được hình QR, bạn hãy lưu mã số bên dưới.";
+  current = t; ticketBlobPromise = null; $("mail").href = mailHref(t); ticketBlobPromise = makeTicketBlob(t).catch(() => null);
   $("formWrap").style.display = "none"; $("ticket").style.display = "block";
 }
-try { const old = JSON.parse(localStorage.getItem(KEY) || "null"); if (old && old.code) showTicket(old); } catch(e){}
+
+let current = null, ticketBlobPromise = null;
+const mailHref = t => {
+  const link = location.origin + location.pathname + "?ve=" + t.code;
+  const body = "Xin chào" + (t.name ? " " + t.name : "") + ",\n\nMã check-in Gieo Lành của bạn: " + pretty(t.code) +
+    "\nĐưa mã QR hoặc đọc mã số này cho ban tổ chức quét tại sự kiện.\nMở lại mã QR: " + link + "\n\nGieo điều lành, dựng màu xanh!";
+  return "mailto:" + (t.email || "") + "?subject=" + encodeURIComponent("Mã check-in Gieo Lành của bạn") + "&body=" + encodeURIComponent(body);
+};
+const loadImg = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
+function rr(g, x, y, w, h, r){ g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+function qrSource(text, size){
+  return new Promise(res => {
+    if (!window.QRCode) return res(null);
+    const d = document.createElement("div");
+    new QRCode(d, { text, width: size, height: size, colorDark: "#2d5a1b", colorLight: "#ffffff", correctLevel: QRCode.CorrectLevel.M });
+    setTimeout(() => res(d.querySelector("canvas") || d.querySelector("img")), 60);
+  });
+}
+async function makeTicketBlob(t){
+  const FONT = '"Be Vietnam Pro",system-ui,sans-serif';
+  try { await document.fonts.load('800 44px "Be Vietnam Pro"'); } catch(e){}
+  const W = 900, H = 1280, c = document.createElement("canvas"); c.width = W; c.height = H;
+  const g = c.getContext("2d");
+  g.fillStyle = "#fffdf5"; g.fillRect(0, 0, W, H);
+  rr(g, 50, 50, W - 100, H - 100, 48); g.fillStyle = "#fff"; g.fill(); g.lineWidth = 4; g.strokeStyle = "#dfe8cf"; g.stroke();
+  try { const logo = await loadImg("logo.png"); const lh = 140, lw = logo.width * lh / logo.height; g.drawImage(logo, (W - lw) / 2, 90, lw, lh); } catch(e){}
+  g.textAlign = "center"; g.fillStyle = "#2d5a1b"; g.font = "800 44px " + FONT; g.fillText("Mã check-in của bạn", W / 2, 320);
+  const qr = await qrSource("GL:" + t.code, 520);
+  if (!qr) throw new Error("qr");
+  rr(g, 150, 350, 600, 600, 40); g.fillStyle = "#fff"; g.fill(); g.setLineDash([14, 10]); g.lineWidth = 5; g.strokeStyle = "#70bb4a"; g.stroke(); g.setLineDash([]);
+  g.imageSmoothingEnabled = false; g.drawImage(qr, 190, 390, 520, 520); g.imageSmoothingEnabled = true;
+  rr(g, 240, 985, 420, 100, 28); g.fillStyle = "#b9e99a"; g.fill();
+  g.fillStyle = "#2d5a1b"; g.font = "800 66px " + FONT; g.fillText(pretty(t.code), W / 2, 1057);
+  if (t.name){ let s = 46; do { g.font = "800 " + s + "px " + FONT; s -= 2; } while (g.measureText(t.name).width > 700 && s > 20); g.fillText(t.name, W / 2, 1160); }
+  g.fillStyle = "#5d6e52"; g.font = "600 28px " + FONT; g.fillText("Đưa mã này cho ban tổ chức quét tại sự kiện", W / 2, 1215);
+  return new Promise(res => c.toBlob(res, "image/png"));
+}
+$("dl").addEventListener("click", async () => {
+  if (!current) return;
+  $("terr").textContent = ""; $("dl").disabled = true;
+  try {
+    const blob = await (ticketBlobPromise || (ticketBlobPromise = makeTicketBlob(current)));
+    if (!blob) throw new Error("blob");
+    const name = "gieolanh-ve-" + current.code + ".png", file = new File([blob], name, { type: "image/png" });
+    if (matchMedia("(pointer:coarse)").matches && navigator.canShare && navigator.canShare({ files: [file] })){
+      try { await navigator.share({ files: [file], title: "Mã check-in Gieo Lành" }); $("dl").disabled = false; return; }
+      catch(e){ if (e && e.name === "AbortError"){ $("dl").disabled = false; return; } }
+    }
+    const url = URL.createObjectURL(blob), a = document.createElement("a");
+    a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  } catch(e){ ticketBlobPromise = null; $("terr").textContent = "Chưa tạo được hình. Bạn hãy chụp màn hình để lưu mã nhé."; }
+  $("dl").disabled = false;
+});
+const ve = (new URLSearchParams(location.search).get("ve") || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+if (/^[A-HJ-NP-Z2-9]{6}$/.test(ve)) showTicket({ code: ve, name: "", email: "" });
+else { try { const old = JSON.parse(localStorage.getItem(KEY) || "null"); if (old && old.code) showTicket(old); } catch(e){} }
 
 $("form").addEventListener("submit", async e => {
   e.preventDefault(); $("err").textContent = "";
-  const name = $("name").value.trim(), phone = normPhone($("phone").value);
+  const name = $("name").value.trim(), email = normEmail($("email").value);
   if (!name){ $("err").textContent = "Bạn nhập họ và tên giúp mình nhé."; $("name").focus(); return; }
-  if (!/^0\d{9}$/.test(phone)){ $("err").textContent = "Số điện thoại gồm 10 chữ số, bắt đầu bằng 0 nhé."; $("phone").focus(); return; }
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email)){ $("err").textContent = "Bạn nhập đúng địa chỉ Gmail giúp mình nhé (ví dụ: ten@gmail.com)."; $("email").focus(); return; }
   if (!$("ok").checked){ $("err").textContent = "Bạn tick đồng ý lưu thông tin để tiếp tục nhé."; return; }
   $("btn").disabled = true;
   try {
-    const code = await create(name, phone);
-    const t = { code, name, phone };
+    const code = await create(name, email);
+    const t = { code, name, email };
     try { localStorage.setItem(KEY, JSON.stringify(t)); } catch(e){}
     showTicket(t);
   } catch (err) {
@@ -150,7 +210,7 @@ $("form").addEventListener("submit", async e => {
 });
 $("again").addEventListener("click", () => {
   try { localStorage.removeItem(KEY); } catch(e){}
-  $("name").value = ""; $("phone").value = ""; $("ok").checked = false;
+  $("name").value = ""; $("email").value = ""; $("ok").checked = false;
   $("ticket").style.display = "none"; $("formWrap").style.display = "block"; $("name").focus();
 });
 </script>

@@ -2,12 +2,12 @@
   "rules": {
     "registrations": {
       ".read": "auth != null",
-      ".indexOn": ["phone"],
+      ".indexOn": ["email"],
       "$code": {
         ".write": "auth != null || (!data.exists() && newData.exists())",
-        ".validate": "$code.matches(/^[A-HJ-NP-Z2-9]{6}$/) && newData.hasChildren(['name','phone','ts','checkedIn'])",
+        ".validate": "$code.matches(/^[A-HJ-NP-Z2-9]{6}$/) && newData.hasChildren(['name','email','ts','checkedIn'])",
         "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 40" },
-        "phone": { ".validate": "newData.isString() && newData.val().matches(/^0[0-9]{9}$/)" },
+        "email": { ".validate": "newData.isString() && newData.val().length <= 80 && newData.val().matches(/^[^@ ]+@[^@ ]+[.][^@ ]+$/)" },
         "ts": { ".validate": "newData.isNumber()" },
         "checkedIn": { ".validate": "newData.isBoolean() && (auth != null || newData.val() == false)" },
         "checkedAt": { ".validate": "auth != null && newData.isNumber()" },

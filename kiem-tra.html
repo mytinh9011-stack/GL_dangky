@@ -67,7 +67,7 @@ async function run(){
   const code = genCode(); let wrote = false;
   try {
     const r = await fetch(DB + "/registrations/" + code + ".json", { method: "PUT", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: "Kiểm tra", phone: "0900000000", ts: Date.now(), checkedIn: false }) });
+      body: JSON.stringify({ name: "Kiểm tra", email: "kiemtra@example.com", ts: Date.now(), checkedIn: false }) });
     wrote = r.ok;
     if (r.ok) row("ok", "Luật: khách được đăng ký", "Ghi thử một đăng ký thành công. Luật mới đã được xuất bản.");
     else row("bad", "Luật: khách được đăng ký", "Bị từ chối (lỗi " + r.status + "). Vào Firebase → Realtime Database → tab Quy tắc, dán lại nội dung file luat-firebase.json rồi bấm Xuất bản.");
@@ -75,7 +75,7 @@ async function run(){
   // 4. không đọc công khai được danh sách
   try {
     const r = await fetch(DB + "/registrations/" + code + ".json");
-    if (r.status === 401 || r.status === 403) row("ok", "Luật: dữ liệu đăng ký được bảo vệ", "Người ngoài không đọc được tên và số điện thoại.");
+    if (r.status === 401 || r.status === 403) row("ok", "Luật: dữ liệu đăng ký được bảo vệ", "Người ngoài không đọc được tên và Gmail của khách.");
     else row("warn", "Luật: dữ liệu đăng ký chưa được bảo vệ", "Người ngoài đang đọc được dữ liệu đăng ký. Hãy dán lại luật trong file luat-firebase.json.");
   } catch(e){}
   // 5-6. ban tổ chức

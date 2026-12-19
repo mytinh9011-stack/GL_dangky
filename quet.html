@@ -68,8 +68,8 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--leaf);outline-o
 
     <div class="card">
       <h2>Quên mã? Nhập tay</h2>
-      <p class="muted">Gõ mã 6 ký tự hoặc số điện thoại đã đăng ký.</p>
-      <input id="manual" autocomplete="off" inputmode="text" placeholder="Mã hoặc số điện thoại" aria-label="Mã hoặc số điện thoại">
+      <p class="muted">Gõ mã 6 ký tự hoặc địa chỉ Gmail đã đăng ký.</p>
+      <input id="manual" autocomplete="off" inputmode="email" autocapitalize="none" placeholder="Mã hoặc địa chỉ Gmail" aria-label="Mã hoặc địa chỉ Gmail">
       <button class="btn alt" id="goBtn" type="button">Check-in</button>
       <div id="matches"></div>
     </div>
@@ -85,7 +85,7 @@ import { firebaseConfig } from "./firebase-config.js";
 const STAFF_EMAIL = "ban-to-chuc@gieolanh.app";   // phải trùng email đã tạo trong Firebase Authentication
 const app = initializeApp(firebaseConfig), auth = getAuth(app), db = getDatabase(app);
 const $ = id => document.getElementById(id);
-const mask = p => "SĐT ••••••" + String(p || "").slice(-3);
+const maskEmail = e => { const [l, d] = String(e || "").split("@"); return ((l || "").slice(0, 2) + "•••@" + (d || "")).slice(0, 40); };
 const hhmm = t => new Date(t).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
 
 /* ---------- đăng nhập ---------- */
@@ -139,17 +139,16 @@ async function checkIn(code){
     });
   } catch(e){ show("bad", "Chưa kết nối được", "Kiểm tra mạng rồi thử lại nhé."); return false; }
   const v = out.snapshot.val();
-  if (v === null){ show("bad", "Mã không hợp lệ", "Kiểm tra lại mã hoặc tìm bằng số điện thoại."); return false; }
+  if (v === null){ show("bad", "Mã không hợp lệ", "Kiểm tra lại mã hoặc tìm bằng địa chỉ Gmail."); return false; }
   if (!(out.committed && didSet)){ show("dup", "Mã này đã check-in rồi", v.name + (v.checkedAt ? " · lúc " + hhmm(v.checkedAt) : "")); return false; }
   try {
     const n = (await runTransaction(ref(db, "counter"), c => (c || 0) + 1)).snapshot.val();
-    await set(push(ref(db, "checkins")), { name: v.name, info: mask(v.phone), n, ts: Date.now() });
+    await set(push(ref(db, "checkins")), { name: v.name, info: maskEmail(v.email), n, ts: Date.now() });
   } catch(e){ show("bad", "Đã đánh dấu nhưng chưa hiện lên màn hình", v.name + ". Báo ban tổ chức kiểm tra mạng."); return false; }
-  show("ok", v.name, "Check-in thành công · " + mask(v.phone));
+  show("ok", v.name, "Check-in thành công · " + maskEmail(v.email));
   return true;
 }
 const parseCode = s => { const m = String(s).toUpperCase().replace(/[\s-]/g, "").match(/^(?:GL:?)?([A-HJ-NP-Z2-9]{6})$/); return m ? m[1] : null; };
-const normPhone = s => { let p = String(s).replace(/[\s.\-()]/g, ""); if (p.startsWith("+84")) p = "0" + p.slice(3); else if (p.startsWith("84") && p.length === 11) p = "0" + p.slice(2); return p; };
 
 /* ---------- camera ---------- */
 let scanner = null, running = false, lastText = "", lastAt = 0, locked = false;
@@ -175,24 +174,24 @@ async function stopCam(){
 }
 $("camBtn").addEventListener("click", () => running ? stopCam() : startCam());
 
-/* ---------- nhập tay: mã hoặc số điện thoại ---------- */
+/* ---------- nhập tay: mã hoặc Gmail ---------- */
 async function manual(){
   const raw = $("manual").value.trim(); $("matches").textContent = "";
   if (!raw) return;
   const code = parseCode(raw);
   if (code){ if (await checkIn(code)) $("manual").value = ""; return; }
-  const phone = normPhone(raw);
-  if (!/^0\d{9}$/.test(phone)){ show("bad", "Chưa đúng định dạng", "Gõ mã 6 ký tự hoặc số điện thoại 10 chữ số."); return; }
+  const em = raw.toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){ show("bad", "Chưa đúng định dạng", "Gõ mã 6 ký tự hoặc địa chỉ Gmail đã đăng ký."); return; }
   show("wait", "Đang tìm…", "");
   let list = [];
-  try { const s = await get(query(ref(db, "registrations"), orderByChild("phone"), equalTo(phone))); s.forEach(c => { list.push({ code: c.key, ...c.val() }); }); }
+  try { const s = await get(query(ref(db, "registrations"), orderByChild("email"), equalTo(em))); s.forEach(c => { list.push({ code: c.key, ...c.val() }); }); }
   catch(e){ show("bad", "Chưa kết nối được", "Kiểm tra mạng rồi thử lại nhé."); return; }
-  if (!list.length){ show("bad", "Không tìm thấy số này", "Khách có thể chưa đăng ký."); return; }
+  if (!list.length){ show("bad", "Không tìm thấy Gmail này", "Khách có thể chưa đăng ký."); return; }
   if (list.length === 1){ if (await checkIn(list[0].code)) $("manual").value = ""; return; }
-  show("wait", "Có " + list.length + " đăng ký cùng số này", "Chọn đúng người:");
+  show("wait", "Có " + list.length + " đăng ký cùng Gmail này", "Chọn đúng người:");
   list.forEach(r => {
     const b = document.createElement("button"); b.type = "button"; b.className = "match";
-    const n = document.createElement("b"); n.textContent = r.name;
+    const n = document.createElement("b"); n.textContent = r.name + " (" + maskEmail(r.email) + ")";
     const st = document.createElement("span"); st.textContent = r.checkedIn ? "đã check-in" : "chưa check-in";
     b.append(n, st); b.addEventListener("click", async () => { if (await checkIn(r.code)) { $("matches").textContent = ""; $("manual").value = ""; } });
     $("matches").appendChild(b);
