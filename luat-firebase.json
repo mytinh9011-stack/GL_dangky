@@ -2,6 +2,7 @@
   "rules": {
     "registrations": {
       ".read": "auth != null",
+      ".write": "auth != null",
       ".indexOn": ["email"],
       "$code": {
         ".write": "auth != null || (!data.exists() && newData.exists())",
@@ -16,6 +17,7 @@
     },
     "checkins": {
       ".read": true,
+      ".write": "auth != null",
       "$id": {
         ".write": "auth != null && !data.exists()",
         ".validate": "newData.hasChildren(['name','info','n','ts'])",

@@ -157,7 +157,7 @@ async function makeTicketBlob(t){
   const W = 900, H = 1280, c = document.createElement("canvas"); c.width = W; c.height = H;
   const g = c.getContext("2d");
   g.fillStyle = "#fffdf5"; g.fillRect(0, 0, W, H);
-  rr(g, 50, 50, W - 100, H - 100, 48); g.fillStyle = "#fff"; g.fill(); g.lineWidth = 4; g.strokeStyle = "#dfe8cf"; g.stroke();
+  rr(g, 50, 50, W - 100, H - 100, 48); g.fillStyle = "#fffdf5"; g.fill(); g.lineWidth = 4; g.strokeStyle = "#dfe8cf"; g.stroke();
   try { const logo = await loadImg("logo.png"); const lh = 140, lw = logo.width * lh / logo.height; g.drawImage(logo, (W - lw) / 2, 90, lw, lh); } catch(e){}
   g.textAlign = "center"; g.fillStyle = "#2d5a1b"; g.font = "800 44px " + FONT; g.fillText("Mã check-in của bạn", W / 2, 320);
   const qr = await qrSource("GL:" + t.code, 520);

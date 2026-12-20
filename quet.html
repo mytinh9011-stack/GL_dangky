@@ -73,13 +73,20 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--leaf);outline-o
       <button class="btn alt" id="goBtn" type="button">Check-in</button>
       <div id="matches"></div>
     </div>
+
+    <div class="card">
+      <h2>Dọn dữ liệu thử</h2>
+      <p class="muted">Chỉ dùng <b>trước sự kiện</b>: xóa toàn bộ đăng ký và check-in thử, đưa số người check-in về 0. Không thể hoàn tác.</p>
+      <input id="wipeTxt" autocomplete="off" placeholder="Gõ XOA để xác nhận" aria-label="Gõ XOA để xác nhận">
+      <button class="btn alt" id="wipeBtn" type="button" style="color:#8a1f12;border-color:#8a1f12">Xóa dữ liệu thử, đưa về 0</button>
+    </div>
   </section>
 </div>
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getDatabase, ref, get, set, push, query, orderByChild, equalTo, runTransaction, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+import { getDatabase, ref, get, set, push, remove, query, orderByChild, equalTo, runTransaction, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 import { firebaseConfig } from "./firebase-config.js";
 
 const STAFF_EMAIL = "ban-to-chuc@gieolanh.app";   // phải trùng email đã tạo trong Firebase Authentication
@@ -197,6 +204,16 @@ async function manual(){
     $("matches").appendChild(b);
   });
 }
+$("wipeBtn").addEventListener("click", async () => {
+  if ($("wipeTxt").value.trim().toUpperCase() !== "XOA"){ show("bad", "Chưa xác nhận", "Gõ chữ XOA vào ô rồi bấm lại."); return; }
+  $("wipeBtn").disabled = true; show("wait", "Đang xóa…", "");
+  try {
+    await Promise.all([remove(ref(db, "counter")), remove(ref(db, "checkins")), remove(ref(db, "registrations"))]);
+    $("wipeTxt").value = ""; $("matches").textContent = "";
+    show("ok", "Đã xóa dữ liệu thử", "Số người check-in đã về 0. Hãy tải lại (F5) màn hình chính.");
+  } catch(e){ show("bad", "Chưa xóa được", "Kiểm tra mạng và luật bảo mật đã xuất bản bản mới chưa."); }
+  $("wipeBtn").disabled = false;
+});
 $("goBtn").addEventListener("click", manual);
 $("manual").addEventListener("keydown", e => { if (e.key === "Enter") manual(); });
 </script>
